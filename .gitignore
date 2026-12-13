@@ -1,4 +1,28 @@
+# Rust & Switch homebrew (1.0 / horizon-nx)
+target/
+**/*.rs.bk
+.local/
+resources/
+*.nro
+*.nsp
+*.xci
+
+# Android & Java build outputs / signing keys (beta 0.1)
 build/
+out/
+*.class
+*.dex
 *.apk
 *.aab
+*.ap_
+*.idsig
+*.keystore
+*.jks
+
+# Logs, caches & editor/OS files
 *.log
+*.tmp
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/
