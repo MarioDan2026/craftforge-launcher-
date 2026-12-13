@@ -1,0 +1,319 @@
+package com.dbarlol.mcjavalauncher;
+
+
+
+
+
+
+
+import java.util.regex.Pattern;
+import java.util.regex.Matcher;
+import android.widget.Toast;
+import android.content.Context;
+import android.content.ClipboardManager;
+import android.content.ClipData;
+import android.app.Activity;
+import android.graphics.Color;
+import android.graphics.Typeface;
+import android.os.Bundle;
+import android.text.InputType;
+import android.view.Gravity;
+import android.view.View;
+import android.widget.Button;
+import android.widget.EditText;
+import android.widget.LinearLayout;
+import android.widget.ScrollView;
+import android.widget.TextView;
+
+import org.json.JSONObject;
+
+import java.io.BufferedReader;
+import java.io.InputStream;
+import java.io.InputStreamReader;
+import java.io.OutputStream;
+import java.net.HttpURLConnection;
+import java.net.URL;
+import java.net.URLEncoder;
+import java.nio.charset.StandardCharsets;
+
+public class MainActivity extends Activity {
+
+    // Replace with your Azure / Entra app registration Client ID
+    private static final String CLIENT_ID = "af7ab195-dab0-452b-bd68-b1e1cfb57b38";
+    private static final String TENANT = "consumers";
+    private static final String SCOPE = "XboxLive.signin offline_access";
+
+    private TextView statusBox;
+    private EditText usernameInput;
+    private EditText versionInput;
+
+    @Override
+    protected void onCreate(Bundle savedInstanceState) {
+        super.onCreate(savedInstanceState);
+
+        ScrollView scrollView = new ScrollView(this);
+        scrollView.setBackgroundColor(Color.parseColor("#121212"));
+
+        LinearLayout root = new LinearLayout(this);
+        root.setOrientation(LinearLayout.VERTICAL);
+        int pad = (int) (20 * getResources().getDisplayMetrics().density);
+        root.setPadding(pad, pad, pad, pad);
+
+        TextView title = new TextView(this);
+        title.setText("MC Launcher v2");
+        title.setTextColor(Color.WHITE);
+        title.setTextSize(22f);
+        title.setTypeface(Typeface.DEFAULT_BOLD);
+        root.addView(title);
+
+        TextView subtitle = new TextView(this);
+        subtitle.setText("Package: com.dbarlol.mcjavalauncher");
+        subtitle.setTextColor(Color.parseColor("#A0A0A0"));
+        subtitle.setTextSize(13f);
+        LinearLayout.LayoutParams subLp = new LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT,
+                LinearLayout.LayoutParams.WRAP_CONTENT);
+        subLp.topMargin = pad / 4;
+        subLp.bottomMargin = pad;
+        root.addView(subtitle, subLp);
+
+        TextView userLabel = new TextView(this);
+        userLabel.setText("Player Name");
+        userLabel.setTextColor(Color.parseColor("#E0E0E0"));
+        root.addView(userLabel);
+
+        usernameInput = new EditText(this);
+        usernameInput.setHint("Enter username");
+        usernameInput.setText("Player");
+        usernameInput.setTextColor(Color.WHITE);
+        usernameInput.setHintTextColor(Color.parseColor("#777777"));
+        usernameInput.setInputType(InputType.TYPE_CLASS_TEXT);
+        LinearLayout.LayoutParams inputLp = new LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT,
+                LinearLayout.LayoutParams.WRAP_CONTENT);
+        inputLp.topMargin = pad / 4;
+        inputLp.bottomMargin = (int) (pad * 0.75);
+        root.addView(usernameInput, inputLp);
+
+        TextView verLabel = new TextView(this);
+        verLabel.setText("Target Version / Profile");
+        verLabel.setTextColor(Color.parseColor("#E0E0E0"));
+        root.addView(verLabel);
+
+        versionInput = new EditText(this);
+        versionInput.setHint("e.g. 1.20.4");
+        versionInput.setText("1.20.4");
+        versionInput.setTextColor(Color.WHITE);
+        versionInput.setHintTextColor(Color.parseColor("#777777"));
+        versionInput.setInputType(InputType.TYPE_CLASS_TEXT);
+        root.addView(versionInput, inputLp);
+
+        Button msLoginBtn = new Button(this);
+        msLoginBtn.setText("Microsoft Login");
+        msLoginBtn.setBackgroundColor(Color.parseColor("#1565C0"));
+        msLoginBtn.setTextColor(Color.WHITE);
+        msLoginBtn.setTypeface(Typeface.DEFAULT_BOLD);
+        msLoginBtn.setGravity(Gravity.CENTER);
+        LinearLayout.LayoutParams msBtnLp = new LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT,
+                LinearLayout.LayoutParams.WRAP_CONTENT);
+        msBtnLp.topMargin = pad / 2;
+        msBtnLp.bottomMargin = pad / 2;
+        msLoginBtn.setOnClickListener(new View.OnClickListener() {
+            @Override
+            public void onClick(View v) {
+                startMicrosoftDeviceLogin();
+            }
+        });
+        root.addView(msLoginBtn, msBtnLp);
+
+        Button launchBtn = new Button(this);
+        launchBtn.setText("Launch");
+        launchBtn.setBackgroundColor(Color.parseColor("#2E7D32"));
+        launchBtn.setTextColor(Color.WHITE);
+        launchBtn.setTypeface(Typeface.DEFAULT_BOLD);
+        launchBtn.setGravity(Gravity.CENTER);
+        LinearLayout.LayoutParams btnLp = new LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT,
+                LinearLayout.LayoutParams.WRAP_CONTENT);
+        btnLp.bottomMargin = pad;
+        launchBtn.setOnClickListener(new View.OnClickListener() {
+            @Override
+            public void onClick(View v) {
+                String user = usernameInput.getText().toString().trim();
+                String ver = versionInput.getText().toString().trim();
+                if (user.isEmpty()) user = "Player";
+                if (ver.isEmpty()) ver = "default";
+                setStatus(
+                        "Status: Preparing launch...\n"
+                        + "User: " + user + "\n"
+                        + "Version: " + ver + "\n"
+                        + "Next: hook runtime / native loader here."
+                );
+            }
+        });
+        root.addView(launchBtn, btnLp);
+
+        statusBox = new TextView(this);
+        statusBox.setTextIsSelectable(true);
+        statusBox.setText("Status: Ready.");
+        copyDeviceCodeIfPresent("Status: Ready.");
+        statusBox.setTextColor(Color.parseColor("#81C784"));
+        statusBox.setTypeface(Typeface.MONOSPACE);
+        statusBox.setTextSize(13f);
+        int boxPad = (int) (12 * getResources().getDisplayMetrics().density);
+        statusBox.setPadding(boxPad, boxPad, boxPad, boxPad);
+        statusBox.setBackgroundColor(Color.parseColor("#1E1E1E"));
+        root.addView(statusBox);
+
+        scrollView.addView(root);
+        setContentView(scrollView);
+    }
+
+    private void setStatus(final String msg) {
+        runOnUiThread(new Runnable() {
+            @Override
+            public void run() {
+                statusBox.setText(msg);
+        copyDeviceCodeIfPresent(msg);
+            }
+        });
+    }
+
+    private void startMicrosoftDeviceLogin() {
+        if ("YOUR_MICROSOFT_CLIENT_ID".equals(CLIENT_ID)) {
+            setStatus(
+                    "Status: Missing Client ID.\n"
+                    + "Set CLIENT_ID in MainActivity.java to your Azure app ID."
+            );
+            return;
+        }
+
+        setStatus("Status: Requesting Microsoft device code...");
+        new Thread(new Runnable() {
+            @Override
+            public void run() {
+                try {
+                    String deviceEndpoint = "https://login.microsoftonline.com/"
+                            + TENANT + "/oauth2/v2.0/devicecode";
+                    String postData = "client_id=" + enc(CLIENT_ID)
+                            + "&scope=" + enc(SCOPE);
+
+                    String respText = postForm(deviceEndpoint, postData);
+                    JSONObject dc = new JSONObject(respText);
+
+                    final String userCode = dc.optString("user_code", "");
+                    final String verifyUri = dc.optString("verification_uri",
+                            "https://www.microsoft.com/link");
+                    final String deviceCode = dc.optString("device_code", "");
+                    int intervalSec = dc.optInt("interval", 5);
+                    int expiresIn = dc.optInt("expires_in", 300);
+
+                    if (deviceCode.isEmpty() || userCode.isEmpty()) {
+                        setStatus("Status: Device code error:\n" + respText);
+                        return;
+                    }
+
+                    setStatus(
+                            "Status: Open in browser:\n"
+                            + verifyUri + "\n"
+                            + "Code: " + userCode + "\n"
+                            + "Waiting for sign-in..."
+                    );
+
+                    String tokenEndpoint = "https://login.microsoftonline.com/"
+                            + TENANT + "/oauth2/v2.0/token";
+                    String tokenBody = "grant_type=" + enc("urn:ietf:params:oauth:grant-type:device_code")
+                            + "&client_id=" + enc(CLIENT_ID)
+                            + "&device_code=" + enc(deviceCode);
+
+                    long deadline = System.currentTimeMillis() + (expiresIn * 1000L);
+                    while (System.currentTimeMillis() < deadline) {
+                        Thread.sleep(Math.max(2, intervalSec) * 1000L);
+                        String tokResp = postForm(tokenEndpoint, tokenBody);
+                        JSONObject tokJson = new JSONObject(tokResp);
+
+                        if (tokJson.has("access_token")) {
+                            String accessToken = tokJson.getString("access_token");
+                            int len = accessToken.length();
+                            setStatus(
+                                    "Status: Microsoft token received!\n"
+                                    + "Token length: " + len + " chars\n"
+                                    + "Ready for Xbox / profile exchange."
+                            );
+                            return;
+                        }
+
+                        String err = tokJson.optString("error", "unknown_error");
+                        if ("authorization_pending".equals(err)) {
+                            continue;
+                        } else if ("slow_down".equals(err)) {
+                            intervalSec += 5;
+                        } else {
+                            String desc = tokJson.optString("error_description", tokResp);
+                            setStatus("Status: Auth stopped (" + err + "):\n" + desc);
+                            return;
+                        }
+                    }
+
+                    setStatus("Status: Device code expired. Tap Microsoft Login again.");
+                } catch (Exception e) {
+                    setStatus("Status: Login failed:\n" + e.getClass().getSimpleName() + ": " + e.getMessage());
+                }
+            }
+        }).start();
+    }
+
+    private static String enc(String s) throws Exception {
+        return URLEncoder.encode(s, StandardCharsets.UTF_8.name());
+    }
+
+    private static String postForm(String urlStr, String body) throws Exception {
+        URL url = new URL(urlStr);
+        HttpURLConnection conn = (HttpURLConnection) url.openConnection();
+        conn.setRequestMethod("POST");
+        conn.setConnectTimeout(15000);
+        conn.setReadTimeout(15000);
+        conn.setDoOutput(true);
+        conn.setRequestProperty("Content-Type", "application/x-www-form-urlencoded");
+
+        byte[] outBytes = body.getBytes(StandardCharsets.UTF_8);
+        conn.setFixedLengthStreamingMode(outBytes.length);
+        try (OutputStream os = conn.getOutputStream()) {
+            os.write(outBytes);
+        }
+
+        int code = conn.getResponseCode();
+        InputStream is = (code >= 200 && code < 300) ? conn.getInputStream() : conn.getErrorStream();
+        StringBuilder sb = new StringBuilder();
+        if (is != null) {
+            try (BufferedReader br = new BufferedReader(new InputStreamReader(is, StandardCharsets.UTF_8))) {
+                String line;
+                while ((line = br.readLine()) != null) {
+                    sb.append(line);
+                }
+            }
+        }
+        conn.disconnect();
+        return sb.toString();
+    }
+
+    private void copyDeviceCodeIfPresent(Object textObj) {
+        if (textObj == null) return;
+        String text = String.valueOf(textObj);
+        Matcher m = Pattern.compile("\"user_code\"\s*:\s*\"([^\"]+)\"").matcher(text);
+        if (m.find()) {
+            copyCodeToClipboard(m.group(1));
+        }
+    }
+
+    private void copyCodeToClipboard(String code) {
+        if (code == null || code.isEmpty()) return;
+        ClipboardManager clipboard = (ClipboardManager) getSystemService(Context.CLIPBOARD_SERVICE);
+        if (clipboard != null) {
+            ClipData clip = ClipData.newPlainText("Device Code", code);
+            clipboard.setPrimaryClip(clip);
+            Toast.makeText(this, "Copied code: " + code, Toast.LENGTH_SHORT).show();
+        }
+    }
+}

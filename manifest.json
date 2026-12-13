@@ -1,0 +1,24 @@
+{
+  "launcherVersion": "2.0.0",
+  "minecraft": {
+    "version": "1.21.4",
+    "gameDir": "game/1.21.4"
+  },
+  "natives": {
+    "baseDir": "natives",
+    "architectures": {
+      "aarch64": {
+        "lwjglLibrary": "natives/aarch64/liblwjgl.so",
+        "libraries": [
+          "natives/aarch64/liblwjgl.so"
+        ]
+      },
+      "x86_64": {
+        "lwjglLibrary": "natives/x86_64/liblwjgl.so",
+        "libraries": [
+          "natives/x86_64/liblwjgl.so"
+        ]
+      }
+    }
+  }
+}
