@@ -26,3 +26,12 @@ out/
 Thumbs.db
 .vscode/
 .idea/
+# Android Signing Keys & Secrets
+*.jks
+*.keystore
+*.p12
+*.pk8
+*.pem
+keystore.properties
+signing.properties
+local.properties
